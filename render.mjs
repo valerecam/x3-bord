@@ -9,13 +9,29 @@ const page = await browser.newPage({
   deviceScaleFactor: 1
 });
 
-await page.goto(url, { waitUntil: "networkidle", timeout: 60000 });
+await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
 
-const appFrame = page.frameLocator("#sandboxFrame").frameLocator("#userCodeAppPanel");
-const bord = appFrame.locator(".b");
+let bord = null;
+for (let poging = 0; poging < 40; poging++) {
+  for (const frame of page.frames()) {
+    const kandidaat = frame.locator(".b");
+    if ((await kandidaat.count()) > 0) {
+      bord = kandidaat.first();
+      break;
+    }
+  }
+  if (bord) break;
+  await page.waitForTimeout(1000);
+}
 
-await bord.waitFor({ state: "visible", timeout: 30000 });
-await page.waitForTimeout(1500);
+if (!bord) {
+  console.log("Huidige URL:", page.url());
+  console.log("Frames:", page.frames().map(f => f.url()));
+  throw new Error("Element .b niet gevonden in de geladen frames.");
+}
+
+await bord.waitFor({ state: "visible", timeout: 15000 });
+await page.waitForTimeout(2000);
 await bord.screenshot({ path: "x3.jpg", type: "jpeg", quality: 92 });
 
 await browser.close();
